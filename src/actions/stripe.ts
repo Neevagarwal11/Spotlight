@@ -114,3 +114,60 @@ export const updateSubscription = async(subscription: Stripe.Subscription) => {
         console.log('Error updating subscription' , error )
     }
 }
+
+export const createCheckoutLink = async (
+    priceId: string,
+    stripeId: string | null,
+    webinarId: string,
+    userId: string,
+    findProduct?: boolean
+) => {
+    try {
+        if (!priceId || priceId === 'no-price') {
+            return {
+                status: 400,
+                success: false,
+                error: 'No product price configured for this webinar',
+            }
+        }
+
+        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+
+        const sessionParams: Stripe.Checkout.SessionCreateParams = {
+            line_items: [
+                {
+                    price: priceId,
+                    quantity: 1,
+                },
+            ],
+            mode: 'payment',
+            allow_promotion_codes: true,
+            success_url: `${baseUrl}/live-webinar/${webinarId}?checkout=success`,
+            cancel_url: `${baseUrl}/live-webinar/${webinarId}?checkout=cancelled`,
+            metadata: {
+                attendeeId: userId,
+                webinarId,
+                ...(findProduct ? { source: 'webinar_cta' } : {}),
+            },
+        }
+
+        const session = stripeId
+            ? await stripe.checkout.sessions.create(sessionParams, {
+                  stripeAccount: stripeId,
+              })
+            : await stripe.checkout.sessions.create(sessionParams)
+
+        return {
+            sessionUrl: session.url,
+            status: 200,
+            success: true,
+        }
+    } catch (error) {
+        console.log('Error creating checkout link', error)
+        return {
+            error: 'Error creating checkout link',
+            status: 500,
+            success: false,
+        }
+    }
+}

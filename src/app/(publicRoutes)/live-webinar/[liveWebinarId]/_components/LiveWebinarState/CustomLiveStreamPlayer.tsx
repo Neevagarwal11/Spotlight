@@ -47,7 +47,7 @@ const CustomLiveStreamPlayer = ({username,callId,callType,webinar,token}: Props)
             setShowChat={setShowChat}
             isHost={true}
             username={username}
-            userId={process.env.NEXT_PUBLIC_STREAM_USER_ID}
+            userId={process.env.NEXT_PUBLIC_STREAM_USER_ID || ""}
             userToken={token}
             webinar ={webinar}
          />

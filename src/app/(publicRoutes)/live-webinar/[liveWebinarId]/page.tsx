@@ -1,5 +1,6 @@
 import { onAuthenticateuser } from '@/actions/auth'
 import { getWebinarById } from '@/actions/webinar'
+import { StreamClient } from '@stream-io/node-sdk'
 import React from 'react'
 import RenderWebinar from './_components/RenderWebinar'
 
@@ -31,11 +32,19 @@ const page = async ({params,searchParams} : Props) => {
 
     const checkUser = await onAuthenticateuser()
 
-    // TODO: Create API keys
-
     const apikey = process.env.NEXT_PUBLIC_STREAM_API_KEY as string
-    const token = process.env.STREAM_TOKEN as string
-    const callId = process.env.STREAM_CALL_TO as string
+    const streamSecret = process.env.STREAM_SECRET
+    const streamUserId = process.env.NEXT_PUBLIC_STREAM_USER_ID || checkUser.user?.id || 'host'
+    const callId = process.env.STREAM_CALL_TO || liveWebinarId
+
+    let token = process.env.STREAM_TOKEN as string
+    if (apikey && streamSecret && streamUserId) {
+        const streamClient = new StreamClient(apikey, streamSecret)
+        token = streamClient.generateUserToken({
+            user_id: streamUserId,
+            validity_in_seconds: 60 * 60 * 4,
+        })
+    }
 
 
   return (

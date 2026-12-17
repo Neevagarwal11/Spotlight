@@ -197,3 +197,45 @@ export const registerAttendee = async ({
         }
      }
 }
+
+const UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const changeAttendanceType = async (
+    attendeeId: string,
+    webinarId: string,
+    attendedType: AttendedTypeEnum
+) => {
+    try {
+        if (!UUID_REGEX.test(attendeeId) || !UUID_REGEX.test(webinarId)) {
+            return {
+                success: false,
+                status: 400,
+                message: 'Invalid attendee or webinar identifier',
+            }
+        }
+
+        const attendance = await prismaClient.attendance.updateMany({
+            where: {
+                attendeeId,
+                webinarId,
+            },
+            data: {
+                attendedType,
+            },
+        })
+
+        return {
+            success: true,
+            status: 200,
+            data: attendance,
+        }
+    } catch (error) {
+        console.log('Error updating attendance type:', error)
+        return {
+            success: false,
+            status: 500,
+            message: 'Failed to update attendance status',
+        }
+    }
+}
