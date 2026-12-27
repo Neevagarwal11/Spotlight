@@ -13,6 +13,7 @@ export const getWebinarAttendance = async (webinarId:string, options: {includeUs
                 id:true,
                 ctaType: true,
                 tags: true,
+                presenter:true,
                 _count: {
                     select:{
                         attendances:true
@@ -88,17 +89,19 @@ export const getWebinarAttendance = async (webinarId:string, options: {includeUs
                         attendedAt: attendance.joinedAt,
                         stripeConnectId: null,
                         callStatus: attendance.user.callStatus,
+                        createdAt: attendance.user.createdAt,
+                        updatedAt: attendance.user.updatedAt,
                     }))
                 }
             }
         }
 
-        // revalidatePath(`/webinars/${webinarId}/pipeline`)
         return{
             success:true,
             data:result,
             ctaType: webinar.ctaType,
-            webinarTags : webinar.tags || []
+            webinarTags : webinar.tags || [],
+            presenter : webinar.presenter
         }
 
     }catch(error){
@@ -203,39 +206,36 @@ const UUID_REGEX =
 
 export const changeAttendanceType = async (
     attendeeId: string,
-    webinarId: string,
+    webinarId: string, 
     attendedType: AttendedTypeEnum
 ) => {
     try {
-        if (!UUID_REGEX.test(attendeeId) || !UUID_REGEX.test(webinarId)) {
-            return {
-                success: false,
-                status: 400,
-                message: 'Invalid attendee or webinar identifier',
-            }
-        }
-
-        const attendance = await prismaClient.attendance.updateMany({
-            where: {
-                attendeeId,
-                webinarId,
+        const attendance = await prismaClient.attendance.update({
+            where:{
+                attendeeId_webinarId: {
+                    attendeeId,
+                    webinarId
+                },
             },
-            data: {
+            data:{
                 attendedType,
             },
         })
 
-        return {
+        return{
             success: true,
             status: 200,
+            message: 'Attendance type updated sucessfully',
             data: attendance,
         }
+
     } catch (error) {
         console.log('Error updating attendance type:', error)
         return {
             success: false,
             status: 500,
-            message: 'Failed to update attendance status',
+            message: 'Failed to update attendance type',
+            error,
         }
     }
 }

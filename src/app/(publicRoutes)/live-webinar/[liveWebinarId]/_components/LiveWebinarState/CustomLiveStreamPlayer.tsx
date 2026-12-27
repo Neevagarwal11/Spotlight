@@ -20,16 +20,41 @@ const CustomLiveStreamPlayer = ({username,callId,callType,webinar,token}: Props)
 
     useEffect(() => {
         if(!client) return
+        let isCancelled = false
         const myCall = client.call(callType,callId)
         setCall(myCall)
-        myCall.join().catch((e) => {
-            console.log('Failed to join call' , e)
-        })
+
+        const joinPromise = myCall
+            .join({
+                create: true,
+                data: {
+                    settings_override: {
+                        backstage: {
+                            enabled: false,
+                        },
+                    },
+                },
+            })
+            .then(async () => {
+                if (!isCancelled && myCall.state.backstage) {
+                    await myCall.goLive()
+                }
+            })
+            .catch((e) => {
+                console.log('Failed to join call' , e)
+            })
 
         return() =>{
-            myCall.leave().catch((e) => {
-                console.log('Failed to leave call' , e)
-            })
+            isCancelled = true
+            joinPromise
+                .catch(() => undefined)
+                .then(() => {
+                    if (isCancelled) {
+                        return myCall.leave().catch((e) => {
+                            console.log('Failed to leave call' , e)
+                        })
+                    }
+                })
             setCall(undefined)
         }
 

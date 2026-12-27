@@ -107,11 +107,25 @@ export const createWebinar = async(formData:WebinarFormState) => {
 
 }
 
-
-export const getWebinarByPresenterId = async (presenterId:string) => {
+// TODO: update frontend to pass webinarStatus
+export const getWebinarByPresenterId = async (presenterId:string, webinarStatus?: string) => {
     try{
+        let statusFilter: WebinarStatusEnum | undefined;
+
+        switch(webinarStatus){
+            case 'upcoming':
+                statusFilter = WebinarStatus.SCHEDULED
+                break
+            case 'ended':
+                statusFilter= WebinarStatus.ENDED
+                break
+            default:
+                statusFilter = undefined
+        }     
+
+
         const webinar = await prismaClient.webinar.findMany({
-            where: {presenterId},
+            where: {presenterId, webinarStatus: statusFilter},
             include: {
                 presenter:{
                     select:{

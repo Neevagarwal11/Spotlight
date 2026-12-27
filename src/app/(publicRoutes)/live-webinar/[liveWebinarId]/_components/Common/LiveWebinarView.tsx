@@ -41,17 +41,22 @@ const LiveWebinarView = ({
   userToken,
 }: Props) => {
   const { useParticipantCount, useParticipants } = useCallStateHooks();
-  const viewCount = useParticipantCount();
+  const participantCount = useParticipantCount();
   const participants = useParticipants();
   const hostParticipant = participants.length > 0 ? participants[0] : null;
+  const hostName =
+    hostParticipant?.name || webinar?.presenter?.name || username || "Host";
 
   const { resolvedTheme } = useTheme();
   const [chatClient, setChatClient] = useState<StreamChat | null>(null);
   const [channel, setChannel] = useState<StreamChannel | null>(null);
+  const [watcherCount, setWatcherCount] = useState(0);
   const [chatLoading, setChatLoading] = useState(true);
   const [chatError, setChatError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(true);
+
+  const viewCount = Math.max(participantCount, watcherCount);
 
   useEffect(() => {
     let didUserConnectInterrupt = false;
@@ -102,6 +107,7 @@ const LiveWebinarView = ({
 
         setChatClient(client);
         setChannel(chatChannel);
+        setWatcherCount(chatChannel.state.watcher_count ?? 0);
       } catch (error) {
         console.error("Failed to initialize Stream chat:", error);
         if (!didUserConnectInterrupt) {
@@ -143,6 +149,13 @@ const LiveWebinarView = ({
       if (String(event.type) === "open_cta_dialog" && !isHost) {
         setDialogOpen(true);
       }
+      if (
+        (event.type === "user.watching.start" ||
+          event.type === "user.watching.stop") &&
+        typeof event.watcher_count === "number"
+      ) {
+        setWatcherCount(event.watcher_count);
+      }
     });
 
     return () => {
@@ -174,17 +187,17 @@ const LiveWebinarView = ({
         </div>
 
         <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-1 bg-background/30 text-muted-foreground px-3 py-1 rounded-full">
+          <div className="flex items-center space-x-1.5 bg-muted/50 text-primary px-3 py-1 rounded-full">
             <Users size={16} />
-            <span className="text-sm">{viewCount}</span>
+            <span className="text-sm font-medium">{viewCount}</span>
           </div>
           <button
             type="button"
             onClick={() => setShowChat(!showChat)}
             className={`px-3 py-1 rounded-full cursor-pointer text-sm flex items-center space-x-1 ${
               showChat
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted/50 text-primary"
+                ? "bg-accent-foreground text-primary-foreground"
+                : "bg-accent/100 text-primary"
             }`}
           >
             <MessageSquare size={16} />
@@ -212,22 +225,26 @@ const LiveWebinarView = ({
               </div>
             )}
 
-            {isHost && (
-              <div className="absolute top-4 right-4 bg-background/80 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-medium">
-                Host
+            {(isHost || hostName) && (
+              <div className="absolute top-4 right-4 bg-card/90 text-foreground border border-border backdrop-blur-sm px-3 py-1 rounded-full text-sm font-medium flex items-center gap-1.5 shadow-sm">
+                <span className="text-accent font-semibold">Host:</span>
+                <span>{hostName}</span>
               </div>
             )}
           </div>
 
           <div className="p-2 border-t border-border flex items-center justify-between py-2">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-3">
               <div className="text-sm text-foreground font-medium capitalize">
                 {webinar?.title}
               </div>
+              <span className="text-xs text-accent">
+                Hosted by <span className="text-primary font-medium">{hostName}</span>
+              </span>
             </div>
             {isHost && (
               <div className="flex items-center space-x-1">
-                <Button onClick={handleCTAButtonClick}>
+                <Button onClick={handleCTAButtonClick} className="text-accent ">
                   {webinar.ctaType === CtaTypeEnum.BOOK_A_CALL
                     ? "Book a Call"
                     : "Buy Now"}

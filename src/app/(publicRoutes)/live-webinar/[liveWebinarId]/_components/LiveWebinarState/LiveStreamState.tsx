@@ -1,7 +1,8 @@
+'use client'
 import { WebinarWithPresenter } from '@/lib/type'
 import { User } from '@prisma/client'
-import React from 'react'
-import{StreamVideoClient , User as StreamUser, StreamVideo,} from '@stream-io/video-react-sdk'
+import React, { useMemo } from 'react'
+import { StreamVideoClient, User as StreamUser, StreamVideo } from '@stream-io/video-react-sdk'
 import CustomLiveStreamPlayer from './CustomLiveStreamPlayer'
 
 type Props = {
@@ -12,10 +13,15 @@ type Props = {
     user: User
 }
 
-const hostUser: StreamUser = { id: process.env.NEXT_PUBLIC_STREAM_USER_ID! }
 const LiveStreamState = ({apiKey, token, callId, webinar, user}: Props) => {
-
-    const client = new StreamVideoClient ({apiKey, user:hostUser , token})
+    const client = useMemo(() => {
+        const hostUser: StreamUser = {
+            id: process.env.NEXT_PUBLIC_STREAM_USER_ID || user.id,
+            name: user.name,
+            image: user.profileImage,
+        }
+        return StreamVideoClient.getOrCreateInstance({ apiKey, user: hostUser, token })
+    }, [apiKey, token, user.id, user.name, user.profileImage])
     
   return (
     <StreamVideo client={client}>

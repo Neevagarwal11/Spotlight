@@ -115,59 +115,58 @@ export const updateSubscription = async(subscription: Stripe.Subscription) => {
     }
 }
 
-export const createCheckoutLink = async (
+
+export const createCheckoutLink = async(
     priceId: string,
-    stripeId: string | null,
+    stripeId: string,
+    attendeeId: string,
     webinarId: string,
-    userId: string,
-    findProduct?: boolean
+    bookCall : boolean = false
 ) => {
-    try {
-        if (!priceId || priceId === 'no-price') {
-            return {
-                status: 400,
-                success: false,
-                error: 'No product price configured for this webinar',
-            }
-        }
-
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
-
-        const sessionParams: Stripe.Checkout.SessionCreateParams = {
-            line_items: [
-                {
-                    price: priceId,
-                    quantity: 1,
+    try{
+        const session = await stripe.checkout.session.create(
+            {
+                line_items: [
+                    {
+                        price:priceId,
+                        quantity:1
+                    }
+                ],
+                mode: 'payment',
+                success_url: `${process.env.NEXT_PUBLIC_BASE_URL}/`,
+                cancel_url: `${process.env.NEXT_PUBLIC_BASE_URL}/`,
+                metadata:{
+                    attendeeId: attendeeId,
+                    webinarId: webinarId,
                 },
-            ],
-            mode: 'payment',
-            allow_promotion_codes: true,
-            success_url: `${baseUrl}/live-webinar/${webinarId}?checkout=success`,
-            cancel_url: `${baseUrl}/live-webinar/${webinarId}?checkout=cancelled`,
-            metadata: {
-                attendeeId: userId,
-                webinarId,
-                ...(findProduct ? { source: 'webinar_cta' } : {}),
             },
+            {
+                stripeAccount: stripeId,
+            }
+        )
+
+        if(bookCall){
+            await changeAttendacneType(attendeeId, webinarId, "ADDED_TO_CART")
         }
-
-        const session = stripeId
-            ? await stripe.checkout.sessions.create(sessionParams, {
-                  stripeAccount: stripeId,
-              })
-            : await stripe.checkout.sessions.create(sessionParams)
-
-        return {
+        return{
             sessionUrl: session.url,
             status: 200,
             success: true,
         }
-    } catch (error) {
-        console.log('Error creating checkout link', error)
-        return {
-            error: 'Error creating checkout link',
-            status: 500,
-            success: false,
+
+    }catch(error){  
+
+        console.log('Error creating checkout session:', error);
+        return{
+            status:500,
+            success:false,
+            message:'Failed to create checkout session',
+            error: error,
         }
+        
     }
+}
+
+function changeAttendacneType(attendeeId: string, webinarId: string, arg2: string) {
+    throw new Error("Function not implemented.");
 }

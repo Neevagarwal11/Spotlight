@@ -8,6 +8,7 @@ import { useAttendeeStore } from "@/store/useAttendeeStore";
 import { toast } from "sonner";
 import LiveStreamState from "./LiveWebinarState/LiveStreamState";
 import { WebinarWithPresenter } from "@/lib/type";
+import Participant from "./Participant/Participant";
 
 type Props = {
   error: string | undefined;
@@ -52,8 +53,11 @@ const RenderWebinar = ({
             {user?.id === webinar.presenterId? (
                 <LiveStreamState apiKey={apiKey} token={token} callId={callId} webinar ={webinar} user={user} /> 
             ) : attendee? (
-                // <Participant apiKey={apiKey} token={token} callId={callId} /> 
-                "Live Stream for participant"
+                <Participant
+                  apiKey={apiKey}
+                  webinar={webinar}
+                  callId={callId}
+                />
             ) : (
                 <WebinarUpcomingState webinar={webinar} currentUser={user || null} />
                 

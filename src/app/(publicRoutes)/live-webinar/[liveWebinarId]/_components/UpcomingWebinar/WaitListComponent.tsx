@@ -73,6 +73,8 @@ const WaitListComponent = ({
           name: res.data.user.name,
           email: res.data.user.email,
           callStatus: "PENDING",
+          createdAt: undefined,
+          updatedAt: undefined
         });
       }
 
@@ -105,7 +107,7 @@ const WaitListComponent = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger>
+      <DialogTrigger asChild>
         <Button
           className={`${
             webinarStatus === WebinarStatus.LIVE
