@@ -1,13 +1,12 @@
 "use client";
-import { User, Webinar, WebinarStatus } from "@prisma/client";
-
+import { User, WebinarStatusEnum } from "@prisma/client";
 import React, { useEffect } from "react";
 import WebinarUpcomingState from "./UpcomingWebinar/WebinarUpcomingState";
 import { usePathname, useRouter } from "next/navigation";
 import { useAttendeeStore } from "@/store/useAttendeeStore";
 import { toast } from "sonner";
 import LiveStreamState from "./LiveWebinarState/LiveStreamState";
-import { WebinarWithPresenter } from "@/lib/type";
+import { StreamCallRecording, WebinarWithPresenter } from "@/lib/type";
 import Participant from "./Participant/Participant";
 
 type Props = {
@@ -15,8 +14,7 @@ type Props = {
   user: User | null;
   webinar: WebinarWithPresenter;
   apiKey: string;
-  token: string;
-  callId: string;
+  recording: StreamCallRecording | null
 };
 
 const RenderWebinar = ({
@@ -41,13 +39,13 @@ const RenderWebinar = ({
 
   return (
     // TODO: Build Waiting room and live webinar
-
+ 
     <React.Fragment>
-      {webinar.webinarStatus === WebinarStatus.SCHEDULED ? (
+      {webinar.webinarStatus === WebinarStatusEnum.SCHEDULED ? (
         <WebinarUpcomingState webinar={webinar} currentUser={user || null} />
-      ) : webinar.webinarStatus === WebinarStatus.WAITING_ROOM ? (
+      ) : webinar.webinarStatus === WebinarStatusEnum.WAITING_ROOM ? (
         <WebinarUpcomingState webinar={webinar} currentUser={user || null} />
-      ) : webinar.webinarStatus === WebinarStatus.LIVE ? (
+      ) : webinar.webinarStatus === WebinarStatusEnum.LIVE ? (
         // "TODO: ADD live Stream component & webinar stuffs"
         <React.Fragment>
             {user?.id === webinar.presenterId? (
@@ -63,7 +61,7 @@ const RenderWebinar = ({
                 
             )}
         </React.Fragment>
-      ) : webinar.webinarStatus === WebinarStatus.CANCELLED?(
+      ) : webinar.webinarStatus === WebinarStatusEnum.CANCELLED?(
         <div className="flex justify-center items-center h-full w-full">
             <div className="text-center space-y-4">
                 <h3 className="text-2xl font-semibold text-primary">{webinar?.title}</h3>

@@ -2,23 +2,32 @@ import { onAuthenticateuser } from '@/actions/auth'
 import { getWebinarByPresenterId } from '@/actions/webinar'
 import PageHeader from '@/components/ReusableComponents/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { HomeIcon, Network, Webcam } from 'lucide-react'
+import { HomeIcon, Link, Network, Webcam } from 'lucide-react'
 import { redirect } from 'next/navigation'
 
 import React from 'react'
 import WebinarCard from './_components/WebinarCard'
-import { Webinar } from '@prisma/client'
+import { Webinar, WebinarStatusEnum } from '@prisma/client'
 
 export const dynamic = "force-dynamic";
 
-const page = async() => {
+
+type Props ={
+    searchParams: Promise<{
+        webinarStatus?: string
+    }>
+}
+
+const page = async({searchParams}: Props) => {
+
+    const {webinarStatus} = await searchParams
 
     const checkUser = await onAuthenticateuser()
     if(!checkUser.user){
         redirect('/')
     }
 
-    const webinars = await getWebinarByPresenterId(checkUser?.user?.id)
+    const webinars = await getWebinarByPresenterId(checkUser?.user?.id, webinarStatus as WebinarStatusEnum)
 
 
   return (
@@ -32,9 +41,9 @@ const page = async() => {
             placeholder ="Search Options..."
             >
             <TabsList className='bg-transparent  space-x-2'>
-                <TabsTrigger className='bg-secondary data-[state=active]:opacity-100 px-8 py-4' value='all'>All</TabsTrigger>
-                <TabsTrigger value='upcoming' className='bg-secondary data-[state=active]:opacity-100 px-8 py-4'>Upcoming</TabsTrigger>
-                <TabsTrigger value='ending' className='bg-secondary px-8 py-4'>Ended</TabsTrigger>
+                <TabsTrigger className='bg-secondary data-[state=active]:opacity-100 px-8 py-4' value='all'> <Link href="/webinars?webinarStatus=all">All</Link></TabsTrigger>
+                <TabsTrigger value='upcoming' className='bg-secondary data-[state=active]:opacity-100 px-8 py-4'> <Link href="/webinars?webinarStatus=upcoming">Upcoming</Link></TabsTrigger>
+                <TabsTrigger value='ending' className='bg-secondary px-8 py-4'> <Link href="/webinars?webinarStatus=ended">Ended</Link></TabsTrigger>
             </TabsList>
         </PageHeader>
 
@@ -51,6 +60,30 @@ const page = async() => {
             (
                 <div className='w-full h-[200px] flex justify-center items-center text-primary font-semibold text-2xl col-span-12'>No Webinar found</div>
             )}
+        </TabsContent>
+
+        <TabsContent value='upcoming'>
+
+            {webinars?.length > 0 ?(
+                webinars.map((webinar: Webinar, index:number) => (
+                    <WebinarCard key={index} webinar={webinar}/>
+                ))
+            ) : (
+                <div className='w-full h-[200px] flex justify-center items-center text-primary font-semibold text-2xl col-span-12'>No Webinar found</div>
+            )}
+            
+        </TabsContent>
+
+        <TabsContent value='ended'>
+
+            {webinars?.length > 0 ?(
+                webinars.map((webinar: Webinar, index:number) => (
+                    <WebinarCard key={index} webinar={webinar}/>
+                ))
+            ) : (
+                <div className='w-full h-[200px] flex justify-center items-center text-primary font-semibold text-2xl col-span-12'>No Webinar found</div>
+            )}
+            
         </TabsContent>
 
 

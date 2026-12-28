@@ -206,6 +206,7 @@ const Participant = ({ apiKey, callId, webinar }: Props) => {
                 username={attendee?.name}
                 userId={attendee?.id}
                 userToken={token}
+                call={call}
             />
         </StreamCall>
     </StreamVideo>

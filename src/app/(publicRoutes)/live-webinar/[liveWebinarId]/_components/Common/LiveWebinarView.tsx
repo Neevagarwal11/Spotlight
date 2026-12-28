@@ -4,7 +4,9 @@ import { WebinarWithPresenter } from "@/lib/type";
 import { CtaTypeEnum } from "@prisma/client";
 import {
   ParticipantView,
+  useCall,
   useCallStateHooks,
+  type Call,
 } from "@stream-io/video-react-sdk";
 import { Loader2, MessageSquare, Users } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -19,6 +21,11 @@ import {
 } from "stream-chat-react";
 import "stream-chat-react/dist/css/v2/index.css";
 import CTADialogBox from "./CTADialogBox";
+import { changeWebinarStatus } from "@/actions/webinar";
+
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import ObsDialogBox from "./ObsDialogBox";
 
 
 type Props = {
@@ -29,7 +36,10 @@ type Props = {
   username: string;
   userId: string;
   userToken: string;
+  call: Call;
 };
+
+
 
 const LiveWebinarView = ({
   showChat,
@@ -39,14 +49,14 @@ const LiveWebinarView = ({
   username,
   userId,
   userToken,
+  call,
 }: Props) => {
+  const router = useRouter();
   const { useParticipantCount, useParticipants } = useCallStateHooks();
   const participantCount = useParticipantCount();
   const participants = useParticipants();
   const hostParticipant = participants.length > 0 ? participants[0] : null;
-  const hostName =
-    hostParticipant?.name || webinar?.presenter?.name || username || "Host";
-
+  const hostName = hostParticipant?.name || webinar?.presenter?.name || username || "Host";
   const { resolvedTheme } = useTheme();
   const [chatClient, setChatClient] = useState<StreamChat | null>(null);
   const [channel, setChannel] = useState<StreamChannel | null>(null);
@@ -124,6 +134,8 @@ const LiveWebinarView = ({
       }
     };
 
+
+
     initChat();
 
     return () => {
@@ -163,12 +175,63 @@ const LiveWebinarView = ({
     };
   }, [chatClient, channel, isHost]);
 
+  useEffect(() => {
+    call.on("call.rtmp_broadcast_started", () =>{
+      toast.success('Webinar Started successfully')
+      router.refresh();
+    })
+    call.on("call.rtmp_broadcast_failed", () =>{
+      toast.success('Stream failed to start. Please try again.')
+    })
+  }, [call, router]) 
+
+  useEffect(() =>{
+    // TODO: Start Recording 
+  },[call])
+
+
+
   const handleCTAButtonClick = async () => {
     if (!channel) return;
     await channel.sendEvent({
       type: "open_cta_dialog",
     } as unknown as Parameters<StreamChannel["sendEvent"]>[0]);
   };
+
+
+  const [loading, setLoading] = useState(false)
+
+  const handleEndStream = async () =>{
+
+    setLoading(true);
+    try{
+      call.stopLive({
+        continue_recording:false,
+      })
+      call.endCall();
+
+      const res = await changeWebinarStatus(webinar.id, "ENDED");
+      if(!res.success){
+        throw new Error(res.message);
+      }
+      toast.success("Webinar ended successfully");
+      router.push('/')
+    }catch(error){
+      console.error("Error ending stream" , error);
+      toast.error("Error ending stream");
+    }finally{
+      setLoading(false);
+    }
+
+  };
+
+
+
+  // OBS DIALOG
+
+  const [obsDialogBox, setObsDialogBox] = useState(false)
+
+
 
   const chatTheme =
     resolvedTheme === "light" ? "str-chat__theme-light" : "str-chat__theme-dark";
@@ -244,7 +307,22 @@ const LiveWebinarView = ({
             </div>
             {isHost && (
               <div className="flex items-center space-x-1">
-                <Button onClick={handleCTAButtonClick} className="text-accent ">
+
+                <Button onClick={() => setObsDialogOpen(true)} variant='outline' className="mr-2">
+                  Get OBS Credentials
+                </Button>
+                <Button onClick={handleEndStream} disabled={loading} >
+                  {loading ? (
+                    <>
+                    <Loader2 className="animate-spin mr-2" />
+                    Loading...
+                    </>
+                  ) : (
+                    "End Stream"
+                  )}
+
+                </Button>
+                <Button onClick={handleCTAButtonClick} className="text-accent cursor-pointer">
                   {webinar.ctaType === CtaTypeEnum.BOOK_A_CALL
                     ? "Book a Call"
                     : "Buy Now"}
@@ -258,7 +336,7 @@ const LiveWebinarView = ({
 
         {showChat && (
           <div className="w-72 shrink-0 h-full bg-primary-foreground text-primary border border-border rounded-lg overflow-hidden flex flex-col">
-            <div className="py-2 px-3 border-b border-border font-medium flex items-center justify-between shrink-0">
+            <div className="py-2 px-3 border-b border-border font-medium text-primary flex items-center justify-between shrink-0">
               <span>Chat</span>
               <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-primary">
                 {viewCount} viewers
@@ -307,6 +385,18 @@ const LiveWebinarView = ({
           userId={userId}
         />
       )}
+
+      {obsDialogBox && (
+        <ObsDialogBox 
+        open={obsDialogBox}
+        onOpenChange = {setObsDialogBox}
+        rtmpURL = {`rtmps://ingess.stream-io-video.com:443/${process.env.NEXT_PUBLIC_STREAM_API_KEY}.livestream.${webinar.id}`}
+        streamKey ={userToken}
+
+        />
+      )
+
+      }
 
 
     </div>

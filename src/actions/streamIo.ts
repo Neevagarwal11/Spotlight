@@ -1,7 +1,8 @@
 'use server'
-import { Attendee } from '@prisma/client'
-import {UserRequest} from '@stream-io/video-react-sdk'
+import { Attendee, Webinar } from '@prisma/client'
 import {getStreamClient} from '@/lib/stream/streamClient'
+import { UserRequest } from '@stream-io/node-sdk'
+import { prismaClient } from '@/lib/prismaClient'
 
 export const getStreamIoToken = async (
     attendee: Attendee | null,
@@ -12,30 +13,12 @@ export const getStreamIoToken = async (
         const userId = attendee?.id || 'guest'
         const newUser: UserRequest = {
             id: userId,
+            role:'user',
             name: attendee?.name || 'Guest',
             image: `https://api.dicebear.com/7.x/avataaars/svg?seed=${attendee?.name || 'Guest'}`,
         }
         
         await getStreamClient.upsertUsers([newUser])
-
-        if (callId) {
-            const call = getStreamClient.video.call('livestream', callId)
-            const callResponse = await call.getOrCreate({
-                data: {
-                    created_by_id:
-                        process.env.NEXT_PUBLIC_STREAM_USER_ID || userId,
-                    settings_override: {
-                        backstage: {
-                            enabled: false,
-                        },
-                    },
-                },
-            })
-
-            if (callResponse.call.backstage) {
-                await call.goLive()
-            }
-        }
 
         const validity = 60 * 60 * 60
         const token = getStreamClient.generateUserToken({
@@ -53,3 +36,70 @@ export const getStreamIoToken = async (
     }
 
 }
+
+
+export const getTokenForHost = async (
+    userId: string,
+    username: string,
+    profilePic: string
+)=> {
+    try{
+        const newUser: UserRequest ={
+            id:userId,
+            role: 'user',
+            name: username || 'Guest',
+            image: profilePic || `https://api.dicebear.com/7.x/initials/svg?seed=${username}`,
+        };
+
+        await getStreamClient.upsertUsers([newUser]);
+
+        const validity = 60*60*60;
+        const token = getStreamClient.generateUserToken({
+            user_id: userId,
+            validity_in_seconds: validity,
+        });
+
+        return token;
+    }catch(error){
+        console.error('Error generating Stream IO token: ', error)
+        throw new Error('Failed to generate Stream IO token')
+    }
+}
+
+export const createAndStartStream = async(webinar:Webinar) =>{
+    try{
+        const checkWebinar = await prismaClient.webinar.findMany({
+            where:{
+                presenterId: webinar.presenterId,
+                webinarStatus: 'LIVE',
+            },
+        })
+
+        if(checkWebinar.length > 0){
+            throw new Error('You already have a live stream running.')
+        }
+
+        const call = getStreamClient.video.call('livestream', webinar.id)
+        await call.getOrCreate({
+            data:{
+                created_by_id: webinar.presenterId,
+                members: [
+                    {
+                        user_id: webinar.presenterId,
+                        role: 'host',
+                    },
+                ],
+            },
+        })
+
+        console.log('Stream started successfully')
+
+
+    }catch(err){
+        console.error('Error creating and starting stream: ', err)
+        throw new Error('Failed to create and start stream')
+    }
+}
+
+
+// TODO: Make a call to get the recording.

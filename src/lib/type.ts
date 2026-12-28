@@ -91,3 +91,11 @@ export type AttendanceData = {
 export type WebinarWithPresenter= Webinar & {
     presenter: User
 }
+
+export type StreamCallRecording ={ 
+    filename: string
+    url: string
+    startTime: Date
+    endTime: Date
+    session_id: string
+}

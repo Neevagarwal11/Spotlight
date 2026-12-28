@@ -1,27 +1,73 @@
 'use client'
 import { WebinarWithPresenter } from '@/lib/type'
 import { User } from '@prisma/client'
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { StreamVideoClient, User as StreamUser, StreamVideo } from '@stream-io/video-react-sdk'
 import CustomLiveStreamPlayer from './CustomLiveStreamPlayer'
+import { getTokenForHost } from '@/actions/streamIo'
 
 type Props = {
     apiKey: string
-    token:string
     callId:string
     webinar: WebinarWithPresenter
     user: User
 }
 
-const LiveStreamState = ({apiKey, token, callId, webinar, user}: Props) => {
-    const client = useMemo(() => {
-        const hostUser: StreamUser = {
-            id: process.env.NEXT_PUBLIC_STREAM_USER_ID || user.id,
-            name: user.name,
-            image: user.profileImage,
+const LiveStreamState = ({apiKey, callId, webinar, user}: Props) => {
+
+
+    const [hostToken , setHostToken] = useState<string | null>(null)
+    const [client, setClient] = useState<StreamVideoClient| null>(null);
+
+       
+    useEffect(() =>{
+
+        const init = async () =>{
+            try{
+                const token = await getTokenForHost(
+                    webinar.presenterId,
+                    webinar.presenter.name,
+                    webinar.presenter.profileImage
+                );
+
+                const hostUser: StreamUser = {
+                    id: webinar.presenterId,
+                    name: webinar.presenter.name,
+                    image: webinar.presenter.profileImage
+                }
+
+                const streamClient = new StreamVideoClient({
+                    apiKey,
+                    user: hostUser,
+                    token,                  
+                })
+                setHostToken(token)
+                setClient(streamClient)
+                
+            }catch(error){
+                console.error('Error initializing Stream Client: ', error)
+            }
+
         }
-        return StreamVideoClient.getOrCreateInstance({ apiKey, user: hostUser, token })
-    }, [apiKey, token, user.id, user.name, user.profileImage])
+
+        init()
+
+    },[apiKey, webinar])
+
+    if(!client || !hostToken) return null 
+
+        return (
+            <StreamVideo client={client}>
+                <CustomLiveStreamPlayer
+                callId={callId}
+                callType='livestream'
+                webinar={webinar}
+                username={user.name}
+                token={hostToken}
+                 />
+            </StreamVideo>
+        )
+
     
   return (
     <StreamVideo client={client}>
